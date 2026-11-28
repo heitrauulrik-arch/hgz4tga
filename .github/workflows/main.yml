@@ -1,0 +1,69 @@
+name: Build Obsidian Client
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code holen
+        uses: actions/checkout@v4
+
+      - name: Java 21 einrichten
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Gradle einrichten (wird genutzt, falls kein Wrapper im Repo ist)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.8.2"
+
+      - name: Projektordner finden
+        id: proj
+        run: |
+          f=$(find . -maxdepth 3 \( -name build.gradle -o -name build.gradle.kts \) -not -path "./.git/*" | head -n 1)
+          if [ -z "$f" ]; then
+            echo "::error::Keine build.gradle gefunden – liegt der Client-Code im Repo?"
+            exit 1
+          fi
+          dir=$(dirname "$f")
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          echo "Projektordner: $dir"
+          if [ -f "$dir/gradlew" ]; then
+            chmod +x "$dir/gradlew"
+            echo "cmd=./gradlew" >> "$GITHUB_OUTPUT"
+            echo "Nutze Gradle-Wrapper"
+          else
+            echo "cmd=gradle" >> "$GITHUB_OUTPUT"
+            echo "Kein Wrapper – nutze installiertes Gradle"
+          fi
+
+      - name: Selbsttest Analyse-Kern
+        working-directory: ${{ steps.proj.outputs.dir }}
+        run: |
+          if [ ! -f devtools/AnalysisSelfTest.java ]; then
+            echo "Kein Selbsttest im Repo – übersprungen"
+            exit 0
+          fi
+          javac -encoding UTF-8 -d selftest-out \
+            $(find src/main/java -path '*basefinder/analysis/*.java') \
+            devtools/AnalysisSelfTest.java
+          java -cp selftest-out AnalysisSelfTest
+
+      - name: Client bauen
+        working-directory: ${{ steps.proj.outputs.dir }}
+        run: ${{ steps.proj.outputs.cmd }} build --stacktrace
+
+      - name: .jar hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: obsidian-basefinder
+          path: |
+            ${{ steps.proj.outputs.dir }}/build/libs/*.jar
+            !${{ steps.proj.outputs.dir }}/build/libs/*-sources.jar
+          if-no-files-found: error
