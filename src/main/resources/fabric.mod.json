@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "obsidian-basefinder",
+  "version": "${version}",
+  "name": "Obsidian Basefinder",
+  "description": "Chunk Finder und Activity Inspector für den Obsidian Client: auffällige Chunks, frisch gegrabene Schächte und Abbau mit Drop.",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.obsidian.client.basefinder.BaseFinderMod"]
+  },
+  "mixins": ["obsidian-basefinder.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
